@@ -1,0 +1,708 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  SHOPIFY
+  META
+  GOOGLE_ADS
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  ANALYST
+  OPERATOR
+  VIEWER
+}
+
+enum IntegrationStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+enum SyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum CustomerType {
+  NEW
+  RETURNING
+  UNKNOWN
+}
+
+enum CampaignCategory {
+  PERFORMANCE
+  BRANDING
+  RETENTION
+  UNCLASSIFIED
+}
+
+enum AdEntityLevel {
+  CAMPAIGN
+  AD_GROUP
+  AD_SET
+  AD
+  CREATIVE
+}
+
+enum ProductSetStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+  SYNC_ERROR
+}
+
+enum RuleAction {
+  PAUSE
+  ACTIVATE
+  INCREASE_BUDGET
+  DECREASE_BUDGET
+  SEND_ALERT
+}
+
+enum RuleRunStatus {
+  EVALUATED
+  ACTIONED
+  FAILED
+  SKIPPED
+}
+
+enum ReportFormat {
+  CSV
+  XLSX
+  PDF
+}
+
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String         @unique
+  emailVerified DateTime?
+  image         String?
+  memberships   Membership[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Workspace {
+  id                      String                   @id @default(cuid())
+  name                    String
+  timezone                String                   @default("UTC")
+  currency                String                   @default("USD")
+  memberships             Membership[]
+  integrations            Integration[]
+  syncRuns                SyncRun[]
+  shopifyOrders           ShopifyOrder[]
+  shopifyProducts         ShopifyProduct[]
+  shopifyCollections      ShopifyCollection[]
+  adAccounts              AdAccount[]
+  adCampaigns             AdCampaign[]
+  adGroups                AdGroup[]
+  ads                     Ad[]
+  insights                AdInsight[]
+  campaignClassifications CampaignClassification[]
+  campaignPlans         CampaignPlan[]
+  exclusionRules          OrderExclusionRule[]
+  metricDefinitions       MetricDefinition[]
+  dashboards              Dashboard[]
+  budgetTargets           BudgetTarget[]
+  productSets             ProductSet[]
+  assets                  CreativeAsset[]
+  automationRules         AutomationRule[]
+  ruleExecutions          RuleExecution[]
+  reports                 Report[]
+  reportSchedules         ReportSchedule[]
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+}
+
+model Membership {
+  id          String         @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        MembershipRole @default(VIEWER)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Integration {
+  id                     String            @id @default(cuid())
+  workspaceId            String
+  platform               Platform
+  connectionKey          String            @default("primary")
+  externalAccountId      String?
+  externalAccountName    String?
+  shopDomain             String?
+  status                 IntegrationStatus @default(PENDING)
+  // Store authenticated encryption ciphertext only; never persist plaintext credentials.
+  accessTokenCiphertext  String?           @db.Text
+  refreshTokenCiphertext String?           @db.Text
+  credentialCiphertext   String?           @db.Text
+  encryptionKeyVersion   String?
+  tokenExpiresAt         DateTime?
+  scopes                 String[]          @default([])
+  metadata               Json?
+  lastSyncedAt           DateTime?
+  workspace              Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  syncRuns               SyncRun[]
+  adAccounts             AdAccount[]
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  @@unique([workspaceId, platform, connectionKey])
+  @@unique([workspaceId, platform, externalAccountId])
+  @@index([workspaceId, platform, status])
+}
+
+model SyncRun {
+  id             String      @id @default(cuid())
+  workspaceId    String
+  integrationId  String
+  resource       String
+  status         SyncStatus  @default(QUEUED)
+  cursor         String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  recordsRead    Int         @default(0)
+  recordsWritten Int         @default(0)
+  errorMessage   String?     @db.Text
+  metadata       Json?
+  workspace      Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration    Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime    @default(now())
+
+  @@index([workspaceId, status, createdAt])
+  @@index([integrationId, resource, createdAt])
+}
+
+model ShopifyOrder {
+  id                   String                 @id @default(cuid())
+  workspaceId          String
+  externalId           String
+  orderNumber          String?
+  name                 String?
+  email                String?
+  customerExternalId   String?
+  customerType         CustomerType           @default(UNKNOWN)
+  currency             String
+  financialStatus      String?
+  fulfillmentStatus    String?
+  sourceName           String?
+  salesChannel         String?
+  test                 Boolean                @default(false)
+  cancelledAt          DateTime?
+  processedAt          DateTime?
+  createdAtShopify     DateTime
+  updatedAtShopify     DateTime
+  subtotal             Decimal                @default(0) @db.Decimal(20, 6)
+  totalDiscounts       Decimal                @default(0) @db.Decimal(20, 6)
+  totalTax             Decimal                @default(0) @db.Decimal(20, 6)
+  totalShipping        Decimal                @default(0) @db.Decimal(20, 6)
+  totalRefunded        Decimal                @default(0) @db.Decimal(20, 6)
+  total                Decimal                @default(0) @db.Decimal(20, 6)
+  note                 String?                @db.Text
+  tags                 String[]               @default([])
+  rawData              Json?
+  workspace            Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lineItems            ShopifyOrderLineItem[]
+  refunds              ShopifyRefund[]
+  discountApplications ShopifyDiscount[]
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, createdAtShopify])
+  @@index([workspaceId, customerExternalId])
+  @@index([workspaceId, salesChannel])
+}
+
+model ShopifyOrderLineItem {
+  id                String       @id @default(cuid())
+  orderId           String
+  externalId        String?
+  productExternalId String?
+  variantExternalId String?
+  sku               String?
+  title             String
+  quantity          Int
+  quantityRefunded  Int          @default(0)
+  unitPrice         Decimal      @db.Decimal(20, 6)
+  discountAmount    Decimal      @default(0) @db.Decimal(20, 6)
+  taxAmount         Decimal      @default(0) @db.Decimal(20, 6)
+  properties        Json?
+  order             ShopifyOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([productExternalId])
+}
+
+model ShopifyDiscount {
+  id      String       @id @default(cuid())
+  orderId String
+  code    String?
+  title   String?
+  amount  Decimal      @default(0) @db.Decimal(20, 6)
+  type    String?
+  rawData Json?
+  order   ShopifyOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model ShopifyRefund {
+  id          String       @id @default(cuid())
+  orderId     String
+  externalId  String
+  processedAt DateTime?
+  note        String?      @db.Text
+  total       Decimal      @default(0) @db.Decimal(20, 6)
+  lineItems   Json?
+  order       ShopifyOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, externalId])
+  @@index([processedAt])
+}
+
+model ShopifyProduct {
+  id            String                     @id @default(cuid())
+  workspaceId   String
+  externalId    String
+  title         String
+  handle        String?
+  vendor        String?
+  productType   String?
+  status        String?
+  tags          String[]                   @default([])
+  description   String?                    @db.Text
+  publishedAt   DateTime?
+  salesVelocity Decimal?                   @db.Decimal(20, 6)
+  rawData       Json?
+  workspace     Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  variants      ShopifyVariant[]
+  collections   ShopifyProductCollection[]
+  setItems      ProductSetItem[]
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, productType])
+  @@index([workspaceId, handle])
+}
+
+model ShopifyVariant {
+  id                String         @id @default(cuid())
+  productId         String
+  externalId        String
+  sku               String?
+  title             String?
+  price             Decimal        @db.Decimal(20, 6)
+  compareAtPrice    Decimal?       @db.Decimal(20, 6)
+  inventoryQuantity Int            @default(0)
+  inventoryItemId   String?
+  barcode           String?
+  options           Json?
+  product           ShopifyProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, externalId])
+  @@index([productId, inventoryQuantity])
+  @@index([sku])
+}
+
+model ShopifyCollection {
+  id             String                     @id @default(cuid())
+  workspaceId    String
+  externalId     String
+  title          String
+  handle         String?
+  collectionType String?
+  rawData        Json?
+  workspace      Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  products       ShopifyProductCollection[]
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, handle])
+}
+
+model ShopifyProductCollection {
+  productId    String
+  collectionId String
+  product      ShopifyProduct    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  collection   ShopifyCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([productId, collectionId])
+  @@index([collectionId])
+}
+
+model AdAccount {
+  id                String       @id @default(cuid())
+  workspaceId       String
+  integrationId     String
+  platform          Platform
+  externalId        String
+  name              String?
+  currency          String?
+  timezone          String?
+  managerExternalId String?
+  metadata          Json?
+  workspace         Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration       Integration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  campaigns         AdCampaign[]
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([workspaceId, platform, externalId])
+  @@index([integrationId])
+}
+
+model AdCampaign {
+  id              String                   @id @default(cuid())
+  workspaceId     String
+  adAccountId     String
+  platform        Platform
+  externalId      String
+  name            String
+  objective       String?
+  status          String?
+  buyingType      String?
+  dailyBudget     Decimal?                 @db.Decimal(20, 6)
+  lifetimeBudget  Decimal?                 @db.Decimal(20, 6)
+  bidStrategy     String?
+  startAt         DateTime?
+  endAt           DateTime?
+  metadata        Json?
+  workspace       Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  adAccount       AdAccount                @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  adGroups        AdGroup[]
+  ads             Ad[]
+  classifications CampaignClassification[]
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@unique([adAccountId, externalId])
+  @@index([workspaceId, platform, status])
+}
+
+model AdGroup {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  campaignId     String
+  externalId     String
+  level          AdEntityLevel
+  name           String
+  status         String?
+  dailyBudget    Decimal?      @db.Decimal(20, 6)
+  lifetimeBudget Decimal?      @db.Decimal(20, 6)
+  bidAmount      Decimal?      @db.Decimal(20, 6)
+  targeting      Json?
+  metadata       Json?
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign       AdCampaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads            Ad[]
+
+  @@unique([campaignId, externalId])
+  @@index([workspaceId, status])
+}
+
+model Ad {
+  id                 String     @id @default(cuid())
+  workspaceId        String
+  campaignId         String
+  adGroupId          String?
+  externalId         String
+  name               String
+  status             String?
+  creativeExternalId String?
+  destinationUrl     String?
+  metadata           Json?
+  workspace          Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign           AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  adGroup            AdGroup?   @relation(fields: [adGroupId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, externalId])
+  @@index([workspaceId, status])
+}
+
+model AdInsight {
+  id                String        @id @default(cuid())
+  workspaceId       String
+  platform          Platform
+  accountExternalId String
+  entityLevel       AdEntityLevel
+  entityExternalId  String
+  entityName        String?
+  date              DateTime      @db.Date
+  spend             Decimal       @default(0) @db.Decimal(20, 6)
+  impressions       BigInt        @default(0)
+  clicks            BigInt        @default(0)
+  conversions       Decimal       @default(0) @db.Decimal(20, 6)
+  conversionValue   Decimal       @default(0) @db.Decimal(20, 6)
+  ctr               Decimal?      @db.Decimal(20, 8)
+  cpc               Decimal?      @db.Decimal(20, 8)
+  cpm               Decimal?      @db.Decimal(20, 8)
+  currency          String?
+  attributionWindow String?
+  rawData           Json?
+  workspace         Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt         DateTime      @default(now())
+
+  @@unique([workspaceId, platform, entityLevel, entityExternalId, date, attributionWindow])
+  @@index([workspaceId, date, platform])
+  @@index([workspaceId, entityLevel, entityExternalId])
+}
+
+model CampaignClassification {
+  id          String           @id @default(cuid())
+  workspaceId String
+  campaignId  String
+  category    CampaignCategory
+  source      String           @default("MANUAL")
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign    AdCampaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([campaignId])
+  @@index([workspaceId, category])
+}
+
+model CampaignPlan {
+  id                 String    @id @default(cuid())
+  workspaceId        String
+  platform           Platform
+  name               String
+  campaignType       String
+  status             String    @default("DRAFT")
+  configuration      Json
+  utmParameters      Json?
+  externalCampaignId String?
+  publishedAt        DateTime?
+  lastError          String?   @db.Text
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([workspaceId, status, createdAt])
+}
+
+model OrderExclusionRule {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  enabled     Boolean   @default(true)
+  // Supported keys include test, cancelled, salesChannel, noteContains, and tags.
+  definition  Json
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, enabled])
+}
+
+model MetricDefinition {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  key         String
+  formula     String    @db.Text
+  description String?   @db.Text
+  format      String?
+  isPinned    Boolean   @default(false)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, key])
+  @@index([workspaceId, isPinned])
+}
+
+model Dashboard {
+  id          String            @id @default(cuid())
+  workspaceId String
+  name        String
+  isDefault   Boolean           @default(false)
+  layout      Json?
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  widgets     DashboardWidget[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([workspaceId, isDefault])
+}
+
+model DashboardWidget {
+  id            String    @id @default(cuid())
+  dashboardId   String
+  type          String
+  title         String?
+  metricKey     String?
+  position      Json?
+  configuration Json?
+  dashboard     Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+
+  @@index([dashboardId])
+}
+
+model BudgetTarget {
+  id          String            @id @default(cuid())
+  workspaceId String
+  month       DateTime          @db.Date
+  channel     String
+  category    CampaignCategory?
+  amount      Decimal           @db.Decimal(20, 6)
+  currency    String
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([workspaceId, month, channel, category])
+  @@index([workspaceId, month])
+}
+
+model ProductSet {
+  id              String                  @id @default(cuid())
+  workspaceId     String
+  name            String
+  description     String?                 @db.Text
+  status          ProductSetStatus        @default(DRAFT)
+  // Rule tree with AND/OR groups and typed field/operator/value conditions.
+  rules           Json
+  lastEvaluatedAt DateTime?
+  workspace       Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items           ProductSetItem[]
+  destinations    ProductSetDestination[]
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([workspaceId, status])
+}
+
+model ProductSetItem {
+  productSetId String
+  productId    String
+  matchedAt    DateTime       @default(now())
+  productSet   ProductSet     @relation(fields: [productSetId], references: [id], onDelete: Cascade)
+  product      ShopifyProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productSetId, productId])
+  @@index([productId])
+}
+
+model ProductSetDestination {
+  id                String     @id @default(cuid())
+  productSetId      String
+  platform          Platform
+  externalCatalogId String?
+  externalSetId     String?
+  customLabelIndex  Int?
+  customLabelValue  String?
+  lastSyncedAt      DateTime?
+  lastSyncError     String?    @db.Text
+  productSet        ProductSet @relation(fields: [productSetId], references: [id], onDelete: Cascade)
+
+  @@unique([productSetId, platform, externalCatalogId])
+  @@index([platform, externalSetId])
+}
+
+model CreativeAsset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  mimeType    String
+  storageKey  String
+  fileSize    BigInt?
+  checksum    String?
+  metadata    Json?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model AutomationRule {
+  id          String          @id @default(cuid())
+  workspaceId String
+  name        String
+  enabled     Boolean         @default(false)
+  // Conditions, lookback window, consecutive-day count, and action parameters.
+  definition  Json
+  action      RuleAction
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  executions  RuleExecution[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([workspaceId, enabled])
+}
+
+model RuleExecution {
+  id               String         @id @default(cuid())
+  workspaceId      String
+  automationRuleId String
+  status           RuleRunStatus
+  evaluatedAt      DateTime       @default(now())
+  actionedAt       DateTime?
+  evaluatedData    Json?
+  resultMessage    String?        @db.Text
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automationRule   AutomationRule @relation(fields: [automationRuleId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, evaluatedAt])
+  @@index([automationRuleId, status])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  workspaceId String
+  name        String
+  reportType  String
+  parameters  Json?
+  format      ReportFormat
+  storageKey  String?
+  generatedAt DateTime?
+  status      String       @default("PENDING")
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model ReportSchedule {
+  id          String          @id @default(cuid())
+  workspaceId String
+  name        String
+  reportType  String
+  frequency   ReportFrequency
+  format      ReportFormat
+  recipients  String[]        @default([])
+  parameters  Json?
+  nextRunAt   DateTime?
+  enabled     Boolean         @default(true)
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([workspaceId, enabled, nextRunAt])
+}
