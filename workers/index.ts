@@ -63,7 +63,7 @@ async function processSync(data: SyncJobData) {
         data: { lastSyncedAt: new Date() },
       }),
     ]);
-    if (integration.platform === Platform.SHOPIFY && data.resource === "products") {
+    if (integration.platform === Platform.SHOPIFY && ["all", "products", "reconcile"].includes(data.resource)) {
       await enqueueAutomationJob({ kind: "refresh-product-sets", workspaceId: integration.workspaceId });
     }
   } catch (error) {
