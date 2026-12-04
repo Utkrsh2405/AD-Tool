@@ -24,9 +24,6 @@ async function loadCampaigns(workspaceId: string, definition: RuleDefinition) {
     where: {
       workspaceId,
       platform: { in: platforms },
-      ...(definition.scope.nameContains
-        ? { name: { contains: definition.scope.nameContains, mode: "insensitive" as const } }
-        : {}),
     },
     select: {
       id: true,
@@ -38,9 +35,12 @@ async function loadCampaigns(workspaceId: string, definition: RuleDefinition) {
       adAccount: { select: { externalId: true, integrationId: true, currency: true } },
     },
   });
-  if (definition.scope.category === "ALL") return campaigns;
+  // Filtered in memory so "%" and "_" in the name filter are matched literally, not as SQL wildcards.
+  const nameFilter = definition.scope.nameContains.toLowerCase();
   return campaigns.filter((campaign) =>
-    (campaign.classifications[0]?.category ?? "UNCLASSIFIED") === definition.scope.category,
+    (!nameFilter || campaign.name.toLowerCase().includes(nameFilter)) &&
+    (definition.scope.category === "ALL" ||
+      (campaign.classifications[0]?.category ?? "UNCLASSIFIED") === definition.scope.category),
   );
 }
 
