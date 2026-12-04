@@ -7,6 +7,10 @@ import { toCsv } from "@/lib/reports/csv";
 import { isoDate, resolveDashboardFilters, resolveDateRange } from "@/lib/view-params";
 
 export async function GET(request: NextRequest) {
+  // Exports write a Report row, so only same-site navigations may trigger them.
+  if (request.headers.get("sec-fetch-site") === "cross-site") {
+    return NextResponse.json({ error: "Cross-site export requests are not allowed." }, { status: 403 });
+  }
   const params = request.nextUrl.searchParams;
   const get = (key: string) => params.get(key) ?? undefined;
   const workspaceId = get("workspace");
