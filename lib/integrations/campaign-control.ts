@@ -77,13 +77,20 @@ export async function scaleCampaignDailyBudget(
     const rows = await googleAdsSearch(
       token,
       campaign.accountExternalId,
-      `SELECT campaign.id, campaign_budget.resource_name, campaign_budget.amount_micros
+      `SELECT campaign.id, campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.explicitly_shared
        FROM campaign WHERE campaign.id = ${BigInt(campaign.externalId)}`,
     );
     const budget = z.object({
-      campaignBudget: z.object({ resourceName: z.string(), amountMicros: z.string() }),
+      campaignBudget: z.object({
+        resourceName: z.string(),
+        amountMicros: z.string(),
+        explicitlyShared: z.boolean().optional(),
+      }),
     }).safeParse(rows[0]);
     if (!budget.success) throw new Error("Campaign budget was not found in Google Ads.");
+    if (budget.data.campaignBudget.explicitlyShared) {
+      throw new Error("Campaign uses a shared budget; changing it would affect other campaigns.");
+    }
     const previous = Number(budget.data.campaignBudget.amountMicros) / 1_000_000;
     const next = clamp(previous);
     if (next === previous) return { previous, next };
