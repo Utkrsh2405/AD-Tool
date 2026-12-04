@@ -18,6 +18,22 @@ function startOfUtcDay(date: Date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
+/**
+ * Insights are stored under the ad account's local date at UTC midnight, so a day is complete only once
+ * the account's own clock has passed it. Without a known timezone, assume the latest one (UTC-12).
+ */
+export function accountDayStart(now: Date, timeZone: string | null) {
+  if (timeZone) {
+    try {
+      const local = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+      return new Date(`${local}T00:00:00.000Z`);
+    } catch {
+      // Unknown timezone names fall through to the conservative default.
+    }
+  }
+  return startOfUtcDay(new Date(now.getTime() - 12 * 3_600_000));
+}
+
 async function loadCampaigns(workspaceId: string, definition: RuleDefinition) {
   const platforms = definition.scope.platform === "ALL" ? adPlatforms : [definition.scope.platform];
   const campaigns = await prisma.adCampaign.findMany({
@@ -32,7 +48,7 @@ async function loadCampaigns(workspaceId: string, definition: RuleDefinition) {
       name: true,
       status: true,
       classifications: { select: { category: true } },
-      adAccount: { select: { externalId: true, integrationId: true, currency: true } },
+      adAccount: { select: { externalId: true, integrationId: true, currency: true, timezone: true } },
     },
   });
   // Filtered in memory so "%" and "_" in the name filter are matched literally, not as SQL wildcards.
@@ -115,11 +131,22 @@ export async function runAutomationRule(rule: RuleRecord, now = new Date()): Pro
     return summary;
   }
   const definition = parsed.data;
-  // Only complete UTC days are evaluated so partially-synced "today" data cannot trigger actions.
-  const endExclusive = startOfUtcDay(now);
-  const start = new Date(`${dayKeys(endExclusive, definition.lookbackDays)[0]}T00:00:00.000Z`);
+  // Only days the account has finished are evaluated so partial "today" data cannot trigger actions.
   const campaigns = await loadCampaigns(rule.workspaceId, definition);
-  const performance = await loadDailyPerformance(rule.workspaceId, campaigns, start, endExclusive);
+  const windows = new Map(campaigns.map((campaign) => {
+    const endExclusive = accountDayStart(now, campaign.adAccount.timezone);
+    const start = new Date(`${dayKeys(endExclusive, definition.lookbackDays)[0]}T00:00:00.000Z`);
+    return [campaign.id, { start, endExclusive }];
+  }));
+  const ranges = [...windows.values()];
+  const performance = ranges.length
+    ? await loadDailyPerformance(
+      rule.workspaceId,
+      campaigns,
+      new Date(Math.min(...ranges.map((range) => range.start.getTime()))),
+      new Date(Math.max(...ranges.map((range) => range.endExclusive.getTime()))),
+    )
+    : new Map<string, DailyPerformance[]>();
   const cooldownStart = new Date(now.getTime() - definition.cooldownHours * 3_600_000);
   const recent = await prisma.ruleExecution.findMany({
     where: {
@@ -133,6 +160,7 @@ export async function runAutomationRule(rule: RuleRecord, now = new Date()): Pro
   const coolingDown = new Set(recent.map((execution) => execution.campaignId));
 
   for (const campaign of campaigns) {
+    const { start, endExclusive } = windows.get(campaign.id)!;
     const { matched, metrics } = evaluateCampaignRule(
       performance.get(`${campaign.platform}:${campaign.externalId}`) ?? [],
       definition,

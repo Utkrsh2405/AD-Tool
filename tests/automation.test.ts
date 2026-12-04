@@ -44,3 +44,11 @@ test("rule definitions default to dry run and reject impossible windows", () => 
   assert.equal(ruleDefinitionSchema.parse(base).dryRun, true);
   assert.equal(ruleDefinitionSchema.safeParse({ ...base, consecutiveDays: 5 }).success, false);
 });
+
+test("accountDayStart uses the ad account's local date", async () => {
+  const { accountDayStart } = await import("@/lib/automation/run");
+  const now = new Date("2026-03-10T03:00:00Z");
+  assert.equal(accountDayStart(now, "America/Los_Angeles").toISOString().slice(0, 10), "2026-03-09");
+  assert.equal(accountDayStart(now, "Asia/Kolkata").toISOString().slice(0, 10), "2026-03-10");
+  assert.equal(accountDayStart(now, null).toISOString().slice(0, 10), "2026-03-09");
+});
