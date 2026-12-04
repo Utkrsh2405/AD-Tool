@@ -104,6 +104,7 @@ export function dayKeys(endExclusive: Date, days: number) {
 /**
  * A campaign matches when the conditions hold for the whole lookback window and,
  * when consecutiveDays > 1, for each of the most recent consecutive days individually.
+ * Every day in the window must have synced data, so missing rows are never read as zero activity.
  */
 export function evaluateCampaignRule(
   rows: DailyPerformance[],
@@ -113,7 +114,8 @@ export function evaluateCampaignRule(
   const windowDays = new Set(dayKeys(endExclusive, definition.lookbackDays));
   const windowRows = rows.filter((row) => windowDays.has(row.date));
   const metrics = computeMetrics(windowRows);
-  let matched = conditionsHold(definition.conditions, metrics);
+  const complete = new Set(windowRows.map((row) => row.date)).size === windowDays.size;
+  let matched = complete && conditionsHold(definition.conditions, metrics);
   if (matched && definition.consecutiveDays > 1) {
     matched = dayKeys(endExclusive, definition.consecutiveDays).every((day) =>
       conditionsHold(definition.conditions, computeMetrics(windowRows.filter((row) => row.date === day))),

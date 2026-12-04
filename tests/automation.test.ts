@@ -27,6 +27,13 @@ test("consecutive days require every recent day to match", () => {
   assert.equal(evaluateCampaignRule(rows, definition, end).matched, false);
 });
 
+test("days without synced data prevent a match", () => {
+  const rows = [day("2026-03-07", 0, 0, 0), day("2026-03-09", 0, 0, 0)];
+  const definition = { conditions: [{ metric: "clicks" as const, operator: "lt" as const, value: 500 }], lookbackDays: 3, consecutiveDays: 1 };
+  assert.equal(evaluateCampaignRule(rows, definition, end).matched, false);
+  assert.equal(evaluateCampaignRule([...rows, day("2026-03-08", 0, 0, 0)], definition, end).matched, true);
+});
+
 test("a CPA condition never matches a campaign with zero conversions", () => {
   const rows = [day("2026-03-09", 100, 0, 0)];
   assert.equal(evaluateCampaignRule(rows, { conditions: [{ metric: "cpa", operator: "gt", value: 10 }], lookbackDays: 1, consecutiveDays: 1 }, end).matched, false);
