@@ -1,6 +1,7 @@
 import { MembershipRole } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { hasRole } from "@/lib/roles";
 
 export class AuthorizationError extends Error {
   constructor(
@@ -12,13 +13,6 @@ export class AuthorizationError extends Error {
   }
 }
 
-const roleRank: Record<MembershipRole, number> = {
-  OWNER: 5,
-  ADMIN: 4,
-  OPERATOR: 3,
-  ANALYST: 2,
-  VIEWER: 1,
-};
 
 export async function requireWorkspaceRole(
   workspaceId: string,
@@ -37,7 +31,7 @@ export async function requireWorkspaceRole(
   if (!membership) {
     throw new AuthorizationError("Workspace access denied.", 404);
   }
-  if (roleRank[membership.role] < roleRank[minimumRole]) {
+  if (!hasRole(membership.role, minimumRole)) {
     throw new AuthorizationError("Insufficient workspace role.", 403);
   }
 

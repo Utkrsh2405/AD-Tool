@@ -88,6 +88,9 @@ const productsDataSchema = z.object({
           tags: z.array(z.string()).default([]),
           descriptionHtml: z.string().nullable().optional(),
           publishedAt: z.string().nullable().optional(),
+          collections: z.object({
+            nodes: z.array(z.object({ id: z.string(), title: z.string(), handle: z.string().nullable().optional() })),
+          }).optional(),
           variants: z.object({
             nodes: z.array(
               z.object({
@@ -200,6 +203,7 @@ const PRODUCT_QUERY = `query Products($cursor: String) {
   products(first: 100, after: $cursor) {
     nodes {
       id title handle vendor productType status tags descriptionHtml publishedAt
+      collections(first: 50) { nodes { id title handle } }
       variants(first: 250) {
         nodes {
           id sku title price compareAtPrice inventoryQuantity barcode
@@ -395,6 +399,31 @@ async function syncProducts(
           publishedAt: product.publishedAt ? new Date(product.publishedAt) : null,
         },
       });
+
+      const collectionIds: string[] = [];
+      for (const collection of product.collections?.nodes ?? []) {
+        const savedCollection = await prisma.shopifyCollection.upsert({
+          where: { workspaceId_externalId: { workspaceId: integration.workspaceId, externalId: collection.id } },
+          create: {
+            workspaceId: integration.workspaceId,
+            externalId: collection.id,
+            title: collection.title,
+            handle: collection.handle,
+          },
+          update: { title: collection.title, handle: collection.handle },
+          select: { id: true },
+        });
+        collectionIds.push(savedCollection.id);
+      }
+      await prisma.$transaction([
+        prisma.shopifyProductCollection.deleteMany({
+          where: { productId: saved.id, collectionId: { notIn: collectionIds } },
+        }),
+        prisma.shopifyProductCollection.createMany({
+          data: collectionIds.map((collectionId) => ({ productId: saved.id, collectionId })),
+          skipDuplicates: true,
+        }),
+      ]);
 
       for (const variant of product.variants.nodes) {
         await prisma.shopifyVariant.upsert({

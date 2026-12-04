@@ -1,5 +1,6 @@
 import { AdEntityLevel, Platform } from "@prisma/client";
 import { z } from "zod";
+import { googleAdsRequest } from "@/lib/integrations/google-ads/client";
 import { getAccessToken } from "@/lib/integrations/token";
 import { prisma } from "@/lib/prisma";
 
@@ -46,12 +47,6 @@ const customerChunkSchema = z.object({
   ).default([]),
 });
 
-function requiredEnv(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} must be configured.`);
-  return value;
-}
-
 function toDecimalFromMicros(micros: string) {
   const value = BigInt(micros);
   const whole = value / 1_000_000n;
@@ -63,35 +58,6 @@ function customerId(resourceName: string) {
   const match = /^customers\/(\d+)$/.exec(resourceName);
   if (!match) throw new Error("Google Ads returned an invalid customer resource.");
   return match[1];
-}
-
-async function googleAdsRequest(
-  path: string,
-  token: string,
-  body?: unknown,
-) {
-  const headers: Record<string, string> = {
-    authorization: `Bearer ${token}`,
-    "developer-token": requiredEnv("GOOGLE_ADS_DEVELOPER_TOKEN"),
-    "content-type": "application/json",
-  };
-  const managerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID?.replaceAll("-", "");
-  if (managerId) headers["login-customer-id"] = managerId;
-
-  const response = await fetch(
-    `https://googleads.googleapis.com/v20/${path}`,
-    {
-      method: body === undefined ? "GET" : "POST",
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(25_000),
-    },
-  );
-  if (response.status === 429 || response.status === 503) {
-    throw new Error("Google Ads API is rate-limited or unavailable; retry the sync job.");
-  }
-  if (!response.ok) throw new Error(`Google Ads API request failed (${response.status}).`);
-  return response.json() as Promise<unknown>;
 }
 
 async function runCampaignSearch(token: string, customer: string, query: string) {

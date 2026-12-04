@@ -1,5 +1,6 @@
 import { AdEntityLevel, Platform } from "@prisma/client";
 import { z } from "zod";
+import { graphRequest } from "@/lib/integrations/meta/client";
 import { getAccessToken } from "@/lib/integrations/token";
 import { prisma } from "@/lib/prisma";
 
@@ -49,33 +50,6 @@ const insightSchema = z.object({
   cpc: z.string().optional(),
   cpm: z.string().optional(),
 });
-
-function requiredEnv(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} must be configured.`);
-  return value;
-}
-
-async function graphRequest<T>(
-  path: string,
-  token: string,
-  query: URLSearchParams,
-  schema: z.ZodType<T>,
-) {
-  const apiVersion = requiredEnv("META_API_VERSION");
-  const url = new URL(`https://graph.facebook.com/${apiVersion}/${path}`);
-  url.search = query.toString();
-  const response = await fetch(url, {
-    headers: { authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (response.status === 429) {
-    throw new Error("Meta API rate limit reached; retry the sync job.");
-  }
-  if (!response.ok) throw new Error(`Meta API request failed (${response.status}).`);
-  const body: unknown = await response.json();
-  return schema.parse(body);
-}
 
 async function fetchConnection<T>(
   path: string,

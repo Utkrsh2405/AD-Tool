@@ -620,6 +620,8 @@ model ProductSetDestination {
   customLabelValue  String?
   lastSyncedAt      DateTime?
   lastSyncError     String?    @db.Text
+  // Destination options such as the item ID template used to match catalog items.
+  settings          Json?
   productSet        ProductSet @relation(fields: [productSetId], references: [id], onDelete: Cascade)
 
   @@unique([productSetId, platform, externalCatalogId])
@@ -661,6 +663,7 @@ model RuleExecution {
   id               String         @id @default(cuid())
   workspaceId      String
   automationRuleId String
+  campaignId       String?
   status           RuleRunStatus
   evaluatedAt      DateTime       @default(now())
   actionedAt       DateTime?
@@ -671,6 +674,7 @@ model RuleExecution {
 
   @@index([workspaceId, evaluatedAt])
   @@index([automationRuleId, status])
+  @@index([automationRuleId, campaignId, actionedAt])
 }
 
 model Report {
