@@ -113,6 +113,37 @@ function budgetLimits(action: RuleAction, definition: RuleDefinition) {
     : { floor: definition.budgetLimit };
 }
 
+type ExecutionKey = { workspaceId: string; automationRuleId: string; campaignId: string };
+
+/**
+ * Records an execution only if the campaign is not cooling down, under a per rule+campaign advisory lock,
+ * so overlapping runs (hourly job and "Run now") cannot both act on the same campaign.
+ */
+async function claimExecution(
+  key: ExecutionKey,
+  cooldownStart: Date,
+  data: { evaluatedData: Prisma.InputJsonValue; resultMessage: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${key.automationRuleId}:${key.campaignId}`}))`;
+    const cooling = await tx.ruleExecution.findFirst({
+      where: {
+        automationRuleId: key.automationRuleId,
+        campaignId: key.campaignId,
+        status: { in: [RuleRunStatus.ACTIONED, RuleRunStatus.EVALUATED] },
+        evaluatedAt: { gte: cooldownStart },
+      },
+      select: { id: true },
+    });
+    if (cooling) return null;
+    const created = await tx.ruleExecution.create({
+      data: { ...key, status: RuleRunStatus.EVALUATED, ...data },
+      select: { id: true },
+    });
+    return created.id;
+  });
+}
+
 export type RuleRunSummary = { matched: number; actioned: number; skipped: number; failed: number };
 
 export async function runAutomationRule(rule: RuleRecord, now = new Date()): Promise<RuleRunSummary> {
@@ -193,9 +224,13 @@ export async function runAutomationRule(rule: RuleRecord, now = new Date()): Pro
       const message = rule.action === RuleAction.SEND_ALERT
         ? `Alert: "${campaign.name}" matched the rule conditions.`
         : `Dry run: would ${rule.action.toLowerCase().replaceAll("_", " ")} "${campaign.name}".`;
-      await prisma.ruleExecution.create({
-        data: { ...base, status: RuleRunStatus.EVALUATED, evaluatedData, resultMessage: message },
-      });
+      if (!(await claimExecution(base, cooldownStart, { evaluatedData, resultMessage: message }))) summary.matched -= 1;
+      continue;
+    }
+
+    const executionId = await claimExecution(base, cooldownStart, { evaluatedData, resultMessage: "Applying action…" });
+    if (!executionId) {
+      summary.matched -= 1;
       continue;
     }
 
@@ -220,16 +255,16 @@ export async function runAutomationRule(rule: RuleRecord, now = new Date()): Pro
         message = `Campaign status set to ${status}.`;
       }
       summary.actioned += 1;
-      await prisma.ruleExecution.create({
-        data: { ...base, status: RuleRunStatus.ACTIONED, actionedAt: new Date(), evaluatedData, resultMessage: message },
+      await prisma.ruleExecution.update({
+        where: { id: executionId },
+        data: { status: RuleRunStatus.ACTIONED, actionedAt: new Date(), resultMessage: message },
       });
     } catch (error) {
       summary.failed += 1;
-      await prisma.ruleExecution.create({
+      await prisma.ruleExecution.update({
+        where: { id: executionId },
         data: {
-          ...base,
           status: RuleRunStatus.FAILED,
-          evaluatedData,
           resultMessage: error instanceof Error ? error.message.slice(0, 2000) : "Unknown action error.",
         },
       });
