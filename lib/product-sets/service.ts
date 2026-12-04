@@ -28,7 +28,26 @@ const productInclude = {
 
 type ProductWithRelations = Prisma.ShopifyProductGetPayload<{ include: typeof productInclude }>;
 
-function toSnapshot(product: ProductWithRelations): ProductSnapshot {
+export const SALES_VELOCITY_DAYS = 30;
+
+/** Units sold per day over the last 30 days from synced, non-test, non-cancelled orders, keyed by Shopify product ID. */
+async function salesVelocityByProduct(workspaceId: string, now = new Date()) {
+  const since = new Date(now.getTime() - SALES_VELOCITY_DAYS * 86_400_000);
+  const rows = await prisma.shopifyOrderLineItem.groupBy({
+    by: ["productExternalId"],
+    where: {
+      productExternalId: { not: null },
+      order: { workspaceId, test: false, cancelledAt: null, createdAtShopify: { gte: since } },
+    },
+    _sum: { quantity: true, quantityRefunded: true },
+  });
+  return new Map(rows.map((row) => [
+    row.productExternalId as string,
+    ((row._sum.quantity ?? 0) - (row._sum.quantityRefunded ?? 0)) / SALES_VELOCITY_DAYS,
+  ]));
+}
+
+function toSnapshot(product: ProductWithRelations, velocity: Map<string, number>): ProductSnapshot {
   return {
     title: product.title,
     vendor: product.vendor,
@@ -41,14 +60,17 @@ function toSnapshot(product: ProductWithRelations): ProductSnapshot {
     skus: product.variants.flatMap((variant) => (variant.sku ? [variant.sku] : [])),
     prices: product.variants.map((variant) => Number(variant.price)),
     inventory: product.variants.reduce((sum, variant) => sum + variant.inventoryQuantity, 0),
-    salesVelocity: product.salesVelocity === null ? null : Number(product.salesVelocity),
+    salesVelocity: velocity.get(product.externalId) ?? 0,
   };
 }
 
 export async function previewProductSetRules(workspaceId: string, rules: unknown) {
   const tree = productRuleTreeSchema.parse(rules);
-  const products = await prisma.shopifyProduct.findMany({ where: { workspaceId }, include: productInclude });
-  return products.filter((product) => productMatches(tree, toSnapshot(product)));
+  const [products, velocity] = await Promise.all([
+    prisma.shopifyProduct.findMany({ where: { workspaceId }, include: productInclude }),
+    salesVelocityByProduct(workspaceId),
+  ]);
+  return products.filter((product) => productMatches(tree, toSnapshot(product, velocity)));
 }
 
 export async function evaluateProductSet(productSetId: string) {
