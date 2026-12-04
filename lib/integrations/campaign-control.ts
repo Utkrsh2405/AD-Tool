@@ -43,8 +43,13 @@ export async function scaleCampaignDailyBudget(
   limits: { floor?: number; cap?: number } = {},
 ): Promise<BudgetChange> {
   const token = await getAccessToken(campaign.integrationId);
-  const clamp = (value: number) =>
-    Math.min(limits.cap ?? Number.POSITIVE_INFINITY, Math.max(limits.floor ?? 0, value));
+  // Limits only stop a change early; they never move the budget against the requested direction.
+  const clamp = (previous: number) => {
+    const scaled = previous * multiplier;
+    return multiplier >= 1
+      ? Math.max(previous, Math.min(limits.cap ?? Number.POSITIVE_INFINITY, scaled))
+      : Math.min(previous, Math.max(limits.floor ?? 0, scaled));
+  };
 
   if (campaign.platform === "META") {
     const current = await graphRequest(
@@ -57,7 +62,8 @@ export async function scaleCampaignDailyBudget(
       throw new Error("Campaign has no campaign-level daily budget (it may use ad set budgets).");
     }
     const previous = fromMinorUnits(Number(current.daily_budget), campaign.currency);
-    const next = clamp(previous * multiplier);
+    const next = clamp(previous);
+    if (next === previous) return { previous, next };
     await graphPost(
       campaign.externalId,
       token,
@@ -79,7 +85,8 @@ export async function scaleCampaignDailyBudget(
     }).safeParse(rows[0]);
     if (!budget.success) throw new Error("Campaign budget was not found in Google Ads.");
     const previous = Number(budget.data.campaignBudget.amountMicros) / 1_000_000;
-    const next = clamp(previous * multiplier);
+    const next = clamp(previous);
+    if (next === previous) return { previous, next };
     await googleAdsMutate(token, campaign.accountExternalId, "campaignBudgets", [{
       update: { resourceName: budget.data.campaignBudget.resourceName, amountMicros: String(toMicros(Math.round(next * 100) / 100)) },
       updateMask: "amount_micros",
