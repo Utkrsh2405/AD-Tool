@@ -18,4 +18,4 @@ Run the background worker in a separate terminal with `npm run worker`. Configur
 
 ## Deploy to Vercel
 
-See [docs/DEPLOY_VERCEL.md](./docs/DEPLOY_VERCEL.md) for database provisioning, required environment variables, first-run setup, OAuth callback URLs, and background-job limitations. The configured frequent Vercel Cron schedules require a Pro plan; the BullMQ worker must run separately from Vercel.
+See [docs/DEPLOY_VERCEL.md](./docs/DEPLOY_VERCEL.md) for database provisioning, required environment variables, first-run setup, OAuth callback URLs, and background-job limitations. The configured once-daily Vercel Cron is compatible with Hobby; higher-frequency jobs require Pro, and the BullMQ worker must run separately from Vercel.

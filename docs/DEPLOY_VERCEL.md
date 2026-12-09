@@ -42,7 +42,8 @@ These live in other companies' consoles. Paste the exact values shown in **Setti
 Preview deployments get a different address each time; connect providers from your real domain only.
 
 ## Background jobs: what works and what does not
-- **Vercel Cron** (in `vercel.json`) calls `/api/cron/intraday`, `/nightly`, `/refresh-tokens` with `CRON_SECRET`. This covers scheduled syncs. Vercel Hobby plans only allow daily crons; the 15 and 10 minute schedules need Pro.
-- The BullMQ worker (`npm run worker`) needs an always-on process and cannot run on Vercel. Run it on any small server (Railway, Render, a VPS) with the same environment variables and a `REDIS_URL` (Upstash works over its Redis-protocol URL). Without it, queued jobs wait; cron-driven jobs still run.
+- **Vercel Cron** (in `vercel.json`) calls `/api/cron/nightly` once per day at 21:00 UTC (02:30 IST) with `CRON_SECRET`. This daily schedule is compatible with Vercel Hobby. More frequent schedules require Pro.
+- The BullMQ worker (`npm run worker`) needs an always-on process and cannot run on Vercel. Run it on any small server (Railway, Render, a VPS) with the same environment variables and a `REDIS_URL` (Upstash works over its Redis-protocol URL). Without it, the cron can enqueue jobs but they will wait in the queue.
+- The Vercel cron only triggers the nightly sync. Token refreshes, report schedules, catalog refreshes, and automation rules use the BullMQ worker and will not run on Vercel by itself.
 - Serverless functions have time limits (60s set for cron/callback). Very large first-time syncs should run on the worker.
-- Not verified here: an actual Vercel deploy. The steps are based on the code and Vercel's documented behaviour.
+- A GitHub push triggers deployment only if this repository is connected to a Vercel project. Add the required environment variables in Vercel and provision the database before using the deployed app.
