@@ -3,9 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "crons": [
-    { "path": "/api/cron/intraday", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/nightly", "schedule": "0 21 * * *" },
-    { "path": "/api/cron/refresh-tokens", "schedule": "*/10 * * * *" }
+    { "path": "/api/cron/nightly", "schedule": "0 21 * * *" }
   ],
   "functions": {
     "src/app/api/cron/[job]/route.ts": { "maxDuration": 60 },
