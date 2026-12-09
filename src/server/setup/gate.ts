@@ -1,18 +1,21 @@
 import { redirect } from "next/navigation";
 import { getSettingStrict } from "@/server/settings/store";
 
-/**
- * True once the first-run wizard has been finished. Reads the row directly; any read error (DB down,
- * undecryptable value after a key change) counts as COMPLETE, so a failure can never re-open setup.
- */
-export async function isSetupComplete(): Promise<boolean> {
+export type SetupState = "complete" | "incomplete" | "unavailable";
+
+/** Reads the persisted first-run state, distinguishing an unavailable database from a completed setup. */
+export async function getSetupState(): Promise<SetupState> {
   try {
-    return !!(await getSettingStrict("app.setup"))?.completedAt;
+    return (await getSettingStrict("app.setup"))?.completedAt ? "complete" : "incomplete";
   } catch (err) {
-    // Never silent: a swallowed error here (stale Prisma client, DB down, bad key) hides setup state.
-    console.error("[setup] isSetupComplete failed, treating setup as complete:", err instanceof Error ? err.name + ": " + err.message.slice(0, 200) : "unknown error");
-    return true;
+    console.error("[setup] setup-state lookup failed:", err instanceof Error ? err.name + ": " + err.message.slice(0, 200) : "unknown error");
+    return "unavailable";
   }
+}
+
+/** On read errors, keep state-changing setup operations closed so a failed lookup cannot reopen setup. */
+export async function isSetupComplete(): Promise<boolean> {
+  return (await getSetupState()) !== "incomplete";
 }
 
 /**
@@ -20,15 +23,17 @@ export async function isSetupComplete(): Promise<boolean> {
  * to the wizard (fresh installs AND existing installs such as demo@ranger.in with no password).
  */
 export async function redirectToSetupIfIncomplete(): Promise<void> {
-  if (!(await isSetupComplete())) redirect("/setup");
+  if ((await getSetupState()) !== "complete") redirect("/setup");
 }
 
 /**
  * Call at the top of /setup pages. Reachable without a session ONLY while setup is incomplete.
  * Once complete, send visitors to /login (signed-in OWNER/ADMIN use /settings/sign-in instead).
  */
-export async function requireSetupOpen(): Promise<void> {
-  if (await isSetupComplete()) redirect("/login");
+export async function requireSetupOpen(): Promise<SetupState> {
+  const state = await getSetupState();
+  if (state === "complete") redirect("/login");
+  return state;
 }
 
 /**
@@ -37,6 +42,6 @@ export async function requireSetupOpen(): Promise<void> {
  * existing local work is not interrupted.
  */
 export async function enforceSetupForApp(signedIn: boolean): Promise<void> {
-  if (await isSetupComplete()) return;
+  if ((await getSetupState()) === "complete") return;
   if (!signedIn || process.env.NODE_ENV === "production") redirect("/setup");
 }
