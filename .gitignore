@@ -1,11 +1,17 @@
 node_modules/
 .next/
+.next-build/
+.vercel/
 out/
 dist/
 coverage/
+.data/
+local-db/
+local-redis/
 .env
 .env.*
 !.env.example
 *.log
 *.tsbuildinfo
 prisma/*.db
+package.zip

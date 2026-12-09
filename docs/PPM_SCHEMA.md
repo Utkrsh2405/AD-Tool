@@ -1,0 +1,45 @@
+# PPM schema additions
+- ProductInsightDaily: per-org, per-platform, per-product daily ads metrics; isEstimated marks allocated (not true product-level) spend. Unique (orgId, platform, productId, date).
+- Notification: in-app alerts/activity (type ALERT|WARNING|ACTIVITY|USER_ACTIVITY, entityType enum); optional dedupeKey unique per org.
+- OrgSettings: one row per org holding a JSON config blob.
+- AiUsage: per-call AI token and INR cost log; isSample true when no API key (sample output).
+- ProductQuadrantSnapshot: daily count and spend per quadrant bucket for trend views. Unique (orgId, date, bucket).
+- ProductSet.purpose (ProductSetPurpose SET|GROUP, default SET): distinguishes catalog sets from analytics groups.
+- ReportKind.PRODUCT_ANALYTICS: new report kind.
+- Enums added: ProductSetPurpose, NotificationType, NotificationEntity.
+- CampaignTag (orgId, name, color, kind OWNERSHIP|CUSTOM): org-scoped campaign tags. Unique (orgId, name).
+- CampaignTagLink (tagId, campaignId): tag assignment. Unique (tagId, campaignId), cascade both sides.
+- Campaign.funnelStage (FunnelStage TOP|MID|BOTTOM|UNSET, default UNSET).
+- FunnelRule (orgId, name, priority, isEnabled, match Json, stage): auto-assigns funnel stage; lowest priority number wins.
+- Order.salesChannel already existed; added index (storeId, salesChannel). Backfill note: populate null values from Shopify order source_name via a one-off script; null means unknown.
+- AutomationRule: entityType (RuleEntityType, default CAMPAIGN), exemptions Json?, exclusionCapPct Decimal?, managedKey String? (unique per org when set), lastRunAt DateTime?.
+- StoplossExemption (orgId, productId, note): products excluded from stop-loss rules. Unique (orgId, productId).
+- ProductSet.isSystemStoploss Boolean default false: the system set holding stop-loss-excluded products.
+- Enums added: FunnelStage, CampaignTagKind, RuleEntityType. RuleRun unchanged.
+
+- HookSlot (orgId, slot 1..20, name, source, config Json, isEnabled): ad-name hook definitions. Unique (orgId, slot).
+- AdHook (orgId, adId, slot, value, source RULE|AI): parsed hook value per ad. Unique (orgId, adId, slot, source).
+- AiHookDimension (orgId, key, label, isCustom, description, isEnabled): AI tagging dimensions. Unique (orgId, key).
+- AiHookTag (orgId, creativeId, dimension, value, rationale, model, tokensIn, tokensOut): cached AI tag per creative. Unique (orgId, creativeId, dimension).
+- HookAccessRequest (orgId, userId, note, status): requests for AI hooks access.
+- AgentRun (orgId, kind BLEED, status, input, result, error, startedAt, finishedAt, createdByUserId, forDate).
+- AgentRecommendation (runId, orgId, kind, entityRef, projectedSavings, evidence, status, appliedAt): Bleed Agent suggestions, applied only with approval.
+- Enums added: HookSource, AdHookSource, HookRequestStatus, AgentKind, AgentRunStatus, AgentRecKind, AgentRecStatus.
+
+- CatalogItemMap +platformStatus, rejectionReasons (Json), statusSyncedAt (additive).
+- ProductOverride (orgId, productId, field, value, source, createdByUserId): edit applied at push time, never written to Shopify. Unique (orgId, productId, field).
+- Feed (orgId, name, sourceKind, sourceRef, status, lastFetchAt, lastRowCount): catalog feed source.
+- FeedFilter (feedId, orgId, config): feed row filters.
+- FeedMapping (feedId, orgId, channel, mapping): field mapping per channel SOURCE|GOOGLE|META.
+- AttributeRule (orgId, feedId?, name, priority, condition, setAttribute, setValue, isEnabled): conditional attribute rules.
+- FeedLog (feedId, orgId, step, level, message, detail): per-step feed log.
+- FeedParseRun (orgId, feedId?, parseId unique, inputUrl, status, summary): feed parse/preview run.
+- FeedAssetGroup (orgId, name, rule, platforms[], status, isEnabled, publishedCount): asset group rules.
+- GeneratedTitle (orgId, productId, original, suggested, status, model, isSample, tokens, decidedByUserId): AI title suggestions, need approval.
+- InsightBreakdown (orgId, platform, accountRef, entityType, entityId, dimension, key, label, date, spend, impressions, clicks, conversions, revenue): per-dimension breakdown rows; unique org+platform+entityId+dimension+key+date.
+- SizeAvailability (orgId, productId, size, available, total): per-size stock; unique org+product+size.
+- OverlayTemplate (orgId, name, kind, config, isEnabled): image overlay templates.
+- OverlayRun (orgId, templateId, status, productCount, creditsUsed): overlay generation runs.
+- CreditLedger (orgId, kind, delta, balanceAfter, reason): credit usage ledger.
+- AdTextRotation (orgId, campaignRef, platform, variants, strategy, status, isEnabled): ad text rotation config.
+- OmniEventLog (orgId, kind, payloadSummary, simulated default true): CAPI/offline event log.

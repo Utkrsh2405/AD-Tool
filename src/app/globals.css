@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --bg: 220 20% 98%;
+  --card: 0 0% 100%;
+  --surface-2: 220 16% 96%;
+  --border: 220 13% 90%;
+  --fg: 224 24% 12%;
+  --muted: 220 9% 42%;
+  --accent: 243 75% 55%;
+  --accent-fg: 0 0% 100%;
+  --success: 152 62% 27%;
+  --warning: 32 90% 27%;
+  --danger: 0 72% 42%;
+  --ring: 243 75% 59%;
+  --radius: 10px;
+}
+.dark {
+  color-scheme: dark;
+  --bg: 224 22% 6%;
+  --card: 224 18% 9%;
+  --surface-2: 224 16% 12%;
+  --border: 224 14% 18%;
+  --fg: 220 14% 94%;
+  --muted: 220 9% 64%;
+  --accent: 243 90% 72%;
+  --accent-fg: 224 30% 8%;
+  --success: 152 60% 52%;
+  --warning: 38 92% 58%;
+  --danger: 0 84% 68%;
+  --ring: 243 90% 72%;
+}
+
+html { scroll-behavior: smooth; }
+body { @apply bg-bg text-fg antialiased font-sans; font-feature-settings: "cv11", "ss01"; }
+::selection { background: hsl(var(--accent) / 0.25); }
+@layer base { :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; } }
+.tabular, .tabular-nums { font-variant-numeric: tabular-nums; }
+
+* { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted) / 0.5); background-clip: content-box; border: 2px solid transparent; }
+
+/* Card elevation: shadow in light, border only in dark */
+.dark .shadow-sm { box-shadow: none; }
+
+/* Suppress transitions while the theme switches so nothing fades mid-way */
+.theme-switching, .theme-switching * { transition: none !important; }
+
+dialog::backdrop { background: hsl(224 30% 4% / 0.55); backdrop-filter: blur(2px); }
+dialog { color: inherit; }
+
+.skeleton { position: relative; overflow: hidden; background: hsl(var(--border) / 0.6); border-radius: var(--radius); }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, hsl(var(--card) / 0.6), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+/* rebuild */
