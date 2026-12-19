@@ -11,7 +11,10 @@ import { fail, isProd, withAdmin } from "./lib";
 export async function finishSetup(): Promise<ActionResult<FinishData>> {
   return withAdmin(async (a) => {
     if ((await getSetting("app.setup"))?.completedAt) return fail("Setup is already finished.");
-    const m = { ...DEFAULT_METHODS, ...(await getSetting("auth.methods")) };
+    // "Skip to finish" never saves the sign-in step, so store the default it shows: email + password.
+    const saved = await getSetting("auth.methods");
+    const m = { ...DEFAULT_METHODS, ...(saved ?? { password: true }) };
+    if (!saved) await setSetting("auth.methods", m, a.userId);
     const googleOk = m.google && !!(await resolveGoogleCreds());
     const otpLogin = m.emailOtp && m.otpAs === "LOGIN" && (!isProd() || !!(await resolveEmailProvider()));
     if (!m.password && !googleOk && !otpLogin) return fail("Choose at least one working way to sign in (step 4) before finishing.");
