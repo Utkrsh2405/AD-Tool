@@ -75,7 +75,6 @@ export function getDeploymentReadiness(opts: { setupComplete: boolean }): Readin
     it("AUTH_SECRET", true, "Signs login cookies. Any long random text.", "Security"),
     it("ENCRYPTION_KEY_V1", true, "Locks saved passwords and tokens in the database.", "Security"),
     it("PII_HASH_SALT", production, "Protects customer emails and phones (16+ characters).", "Security"),
-    it("SETUP_KEY", production && !opts.setupComplete, "The code you type on first visit so strangers cannot claim your workspace.", "Security"),
     it("ADMIN_EMAIL", false, "Only this email may claim the first-run setup.", "Security"),
     it("CRON_SECRET", onVercel, "Lets Vercel's scheduler call your sync jobs safely.", "Background jobs"),
     it("REDIS_URL", false, "Queue for background syncs (Upstash or any Redis). A worker must run elsewhere.", "Background jobs"),

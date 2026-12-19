@@ -33,8 +33,6 @@ export async function getSetupStatus(): Promise<SetupStatus> {
     complete,
     hasUsers,
     hasPasswordUsers,
-    requiresSetupKey: prod,
-    setupKeyMissing: prod && !process.env.SETUP_KEY,
     adminEmailRestricted: !!process.env.ADMIN_EMAIL,
     claimed: !!claimant,
     claimedEmail: claimant?.email ?? null,

@@ -18,7 +18,6 @@ Plain steps, no coding. Takes about 30 minutes.
 | `AUTH_SECRET` | Any long random text (32+ characters) |
 | `ENCRYPTION_KEY_V1` | Random 32-byte key, base64 (see `.env.example`) |
 | `PII_HASH_SALT` | Random text, 16+ characters |
-| `SETUP_KEY` | A code only you know. You type it on first visit |
 | `ADMIN_EMAIL` | (optional) Only this email may claim setup |
 | `CRON_SECRET` | Random text. Vercel sends it to your sync jobs |
 | `S3_BUCKET` (+ S3 keys) | File storage. Vercel's disk is read-only |
@@ -28,7 +27,7 @@ Leave `APP_URL` **empty** (do not add it on Vercel). If set, it pins the address
 Create the tables once from your computer: set `DATABASE_URL`/`DIRECT_URL` to Neon and run `npx prisma db push`.
 
 ## 4. First visit
-Open `https://your-project.vercel.app/setup`, type your `SETUP_KEY`, and finish the wizard (sign-in methods, integrations). Setup locks itself when done.
+Open `https://your-project.vercel.app/setup` and finish the wizard (sign-in methods, integrations). Setup locks itself when done. Do this right after the first deploy: until then, anyone who opens the address can claim the owner account (set `ADMIN_EMAIL` to limit it to one email).
 
 ## 5. Add your own domain
 Vercel > Settings > Domains > add `app.yourbrand.in` and follow the DNS steps. Nothing to change in the app: redirect links, report links, webhook addresses and the addresses shown in Connections all switch to the new domain automatically. If the saved address ever differs, **Settings > Setup > App address** shows a warning and an **Update saved address** button.

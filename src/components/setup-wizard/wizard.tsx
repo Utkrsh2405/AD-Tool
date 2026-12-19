@@ -22,7 +22,6 @@ const STEPS = ["Welcome", "App address", "Your account", "How people sign in", "
 export function SetupWizard({ initial }: { initial: SetupStatus }) {
   const [status, setStatus] = useState(initial);
   const [step, setStep] = useState(initial.claimed ? 3 : 0);
-  const [setupKey, setSetupKey] = useState("");
   const [override, setOverride] = useState(initial.settings.urlOverride ?? "");
   const [pw, setPw] = useState(""); // kept in memory only, to sign the owner in at the end
   const [loadErr, setLoadErr] = useState("");
@@ -81,9 +80,9 @@ export function SetupWizard({ initial }: { initial: SetupStatus }) {
           <p className="mb-5 mt-1 text-sm text-muted">{SUBS[step]}</p>
           {loadErr && <div className="mb-4"><ResultBanner kind="error">{loadErr}</ResultBanner></div>}
           {!status.health.db && <div className="mb-4"><ResultBanner kind="error">The database is not reachable, so setup cannot save anything yet. Check your DATABASE_URL and refresh.</ResultBanner></div>}
-          {step === 0 && <Welcome status={status} setupKey={setupKey} setSetupKey={setSetupKey} onNext={() => go(status.isLocalOrigin ? 2 : 1)} />}
+          {step === 0 && <Welcome onNext={() => go(status.isLocalOrigin ? 2 : 1)} />}
           {step === 1 && <Address status={status} override={override} setOverride={setOverride} onBack={() => go(0)} onNext={() => go(2)} />}
-          {step === 2 && <Account status={status} setupKey={setupKey} override={override} setPw={setPw} refresh={refresh} onBack={() => go(status.isLocalOrigin ? 0 : 1)} onNext={() => go(3)} />}
+          {step === 2 && <Account status={status} override={override} setPw={setPw} refresh={refresh} onBack={() => go(status.isLocalOrigin ? 0 : 1)} onNext={() => go(3)} />}
           {step === 3 && claimedUi && (
             <Panel className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted">In a hurry? Keep the safe defaults. You can change them later in Settings.</p>
@@ -121,9 +120,8 @@ function Nav({ onBack, children }: { onBack?: () => void; children: ReactNode })
 }
 
 /* ---------- 0 Welcome ---------- */
-function Welcome({ status, setupKey, setSetupKey, onNext }: { status: SetupStatus; setupKey: string; setSetupKey: (v: string) => void; onNext: () => void }) {
-  const blocked = status.setupKeyMissing;
-  function submit(e: FormEvent) { e.preventDefault(); if (!blocked && (!status.requiresSetupKey || setupKey.trim())) onNext(); }
+function Welcome({ onNext }: { onNext: () => void }) {
+  function submit(e: FormEvent) { e.preventDefault(); onNext(); }
   return (
     <form onSubmit={submit} className="space-y-4">
       <Panel>
@@ -133,22 +131,7 @@ function Welcome({ status, setupKey, setSetupKey, onNext }: { status: SetupStatu
           ))}
         </ul>
       </Panel>
-      {blocked && (
-        <ResultBanner kind="error">
-          This app is live but not ready to be set up. Add a <b>SETUP_KEY</b> (any long secret you invent) in your Vercel project, under Settings, Environment Variables, then redeploy and refresh this page.
-        </ResultBanner>
-      )}
-      {status.requiresSetupKey && !blocked && (
-        <Panel>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium"><ShieldCheck size={15} aria-hidden /> Setup key</div>
-          <p className="mb-3 text-xs text-muted">This stops strangers from claiming a brand new site. Type the SETUP_KEY you added to your Vercel environment variables.</p>
-          <Field label="Setup key" hint={status.adminEmailRestricted ? "Only the admin email set on this site can finish setup." : undefined}>
-            <PasswordInput value={setupKey} onChange={setSetupKey} label="Setup key" autoComplete="off" />
-          </Field>
-        </Panel>
-      )}
-      {!status.requiresSetupKey && <p className="text-xs text-muted">You are on your own computer, so no setup key is needed.</p>}
-      <Nav><Button type="submit" disabled={blocked || (status.requiresSetupKey && !setupKey.trim())}>Get started <ArrowRight size={14} aria-hidden /></Button></Nav>
+      <Nav><Button type="submit">Get started <ArrowRight size={14} aria-hidden /></Button></Nav>
     </form>
   );
 }
@@ -159,7 +142,7 @@ function Address({ status, override, setOverride, onBack, onNext }: { status: Se
   useEffect(() => setDetected(clientRedirectUris().origin), []);
   const norm = override.trim() ? normalizeOrigin(override) : null;
   const bad = !!override.trim() && !norm;
-  const live = status.requiresSetupKey && detected.startsWith("http://");
+  const live = !status.isLocalOrigin && detected.startsWith("http://");
   return (
     <div className="space-y-4">
       <Panel>
@@ -193,7 +176,7 @@ function Address({ status, override, setOverride, onBack, onNext }: { status: Se
 }
 
 /* ---------- 2 Account ---------- */
-function Account({ status, setupKey, override, setPw, refresh, onBack, onNext }: { status: SetupStatus; setupKey: string; override: string; setPw: (v: string) => void; refresh: () => Promise<void>; onBack: () => void; onNext: () => void }) {
+function Account({ status, override, setPw, refresh, onBack, onNext }: { status: SetupStatus; override: string; setPw: (v: string) => void; refresh: () => Promise<void>; onBack: () => void; onNext: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState(status.claimedEmail ?? "");
   const [pw, setPwLocal] = useState("");
@@ -210,11 +193,11 @@ function Account({ status, setupKey, override, setPw, refresh, onBack, onNext }:
     setErr(""); setFe({});
     if (pw !== confirm) return setFe({ confirm: "The two passwords do not match." });
     setBusy(true);
-    const r = await claimSetup({ email, password: pw, name, setupKey });
+    const r = await claimSetup({ email, password: pw, name });
     if (!r.ok) {
       setBusy(false);
       setFe(r.fieldErrors ?? {});
-      setErr(r.fieldErrors?.setupKey ? "Your setup key was not accepted. Go back to the first step and re-enter it." : r.error);
+      setErr(r.error);
       return;
     }
     setPw(pw);
@@ -409,7 +392,7 @@ function Done({ status, pw, onBack }: { status: SetupStatus; pw: string; onBack:
         <summary className="cursor-pointer select-none font-medium">Going live on Vercel</summary>
         <div className="mt-3 space-y-3">
           <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
-            <li>In Vercel, Settings, Environment Variables, add: DATABASE_URL, DIRECT_URL, AUTH_SECRET, ENCRYPTION_KEY_V1, PII_HASH_SALT, SETUP_KEY. Optional: ADMIN_EMAIL, REDIS_URL, CRON_SECRET.</li>
+            <li>In Vercel, Settings, Environment Variables, add: DATABASE_URL, DIRECT_URL, AUTH_SECRET, ENCRYPTION_KEY_V1, PII_HASH_SALT. Optional: ADMIN_EMAIL, REDIS_URL, CRON_SECRET.</li>
             <li>Do <b>not</b> add APP_URL or AUTH_URL. The address is detected by itself, also after you add a domain.</li>
             <li>After adding your domain, open AdPilot there and add these addresses in Google, Meta and Shopify (swap the domain):</li>
           </ol>

@@ -8,7 +8,7 @@ import { hashKey, rateLimit } from "@/server/auth/rate-limit";
 import { ensureOrgForUser } from "@/server/session";
 import { grantSetupCookie } from "./actor";
 import { isSetupComplete } from "./gate";
-import { EMAIL_RE, fail, ipOf, isProd, safeEqual } from "./lib";
+import { EMAIL_RE, fail, ipOf, isProd } from "./lib";
 
 export async function claimSetup(input: ClaimInput): Promise<ActionResult<{ userId: string; email: string }>> {
   try {
@@ -26,9 +26,6 @@ export async function claimSetup(input: ClaimInput): Promise<ActionResult<{ user
       return fail(`Too many tries. Please wait ${s} seconds.`, { retryAfterSec: s });
     }
     if (isProd()) {
-      const key = process.env.SETUP_KEY;
-      if (!key) return fail("This app is not ready to be set up yet. Add a SETUP_KEY in your Vercel environment variables, redeploy, then try again.");
-      if (!safeEqual(String(input.setupKey ?? ""), key)) return fail("That setup key is not right.", { fieldErrors: { setupKey: "That setup key is not right." } });
       const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
       if (admin && admin !== email) return fail("This email is not allowed to set up this app.", { fieldErrors: { email: "This email is not allowed to set up this app." } });
     }

@@ -22,10 +22,6 @@ export interface SetupStatus {
   /** Users already in the database (existing installs). */
   hasUsers: boolean;
   hasPasswordUsers: boolean;
-  /** Production requires the SETUP_KEY env var; the person types it into the claim step. */
-  requiresSetupKey: boolean;
-  /** SETUP_KEY env is missing in production: show a plain-English fix, claim is impossible. */
-  setupKeyMissing: boolean;
   /** ADMIN_EMAIL is set: only that email may claim. (The address itself is not revealed.) */
   adminEmailRestricted: boolean;
   /** Whether the visitor already claimed (valid setup cookie) and may continue the wizard. */
@@ -44,8 +40,6 @@ export interface ClaimInput {
   email: string;
   password: string;
   name?: string;
-  /** Required in production; must equal env SETUP_KEY (constant-time compare). */
-  setupKey?: string;
 }
 
 export interface SaveMethodsInput {

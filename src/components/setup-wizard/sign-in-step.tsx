@@ -124,7 +124,7 @@ function EmailSetup({ status, refresh, ready }: { status: SetupStatus; refresh: 
       <p className="text-sm font-medium">Email service (Resend)</p>
       <p className="text-xs text-muted">
         Resend is a free service that sends emails for you.
-        {!status.requiresSetupKey && " On your own computer, codes also appear on screen if email is not set up."}
+        {status.isLocalOrigin && " On your own computer, codes also appear on screen if email is not set up."}
       </p>
       <div className="flex flex-wrap gap-2"><DeepLink href="https://resend.com/api-keys">Get a Resend API key</DeepLink></div>
       {ready && <p className="text-xs text-success">Saved key {e.keyHint}. Leave the box empty to keep it.</p>}
