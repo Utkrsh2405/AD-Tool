@@ -1,3 +1,4 @@
+import { hkdfSync } from "node:crypto";
 import { z } from "zod";
 
 const schema = z.object({
@@ -33,6 +34,9 @@ let cached: Env | undefined;
 export function env(): Env {
   if (cached) return cached;
   const e = schema.parse(process.env);
+  // Without PII_HASH_SALT, production derives a private one from AUTH_SECRET. Changing either later changes the hashes.
+  if (process.env.NODE_ENV === "production" && !e.PII_HASH_SALT)
+    e.PII_HASH_SALT = Buffer.from(hkdfSync("sha256", e.AUTH_SECRET, "", "adpilot-pii-salt-v1", 32)).toString("hex");
   // No silent public salt in production: hashes would be reversible from a DB dump.
   if (process.env.NODE_ENV === "production" && (e.PII_HASH_SALT?.length ?? 0) < 16)
     throw new Error("PII_HASH_SALT (min 16 chars) is required in production");
