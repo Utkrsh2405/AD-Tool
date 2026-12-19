@@ -36,6 +36,9 @@ export async function withAdmin<T>(fn: (actor: Actor) => Promise<ActionResult<T>
     return await fn(actor);
   } catch (e) {
     console.warn("[setup] action failed:", e instanceof Error ? e.name : "error");
+    // Name the missing or malformed key (never its value): this is a common first-deploy mistake.
+    const key = e instanceof Error ? /^ENCRYPTION_KEY_V\d+ (is not set|must be 32 bytes)/.exec(e.message)?.[0] : undefined;
+    if (key) return fail(`Setup cannot save: ${key}. Fix it in your environment variables, redeploy, then try again.`);
     return fail("Something went wrong on our side. Please try again.");
   }
 }
