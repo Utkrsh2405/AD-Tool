@@ -42,11 +42,11 @@ export function ChangePasswordCard({ email, hasPassword }: { email: string; hasP
         <form onSubmit={submit} className="max-w-sm space-y-3" noValidate>
           <PasswordField label="Current password" value={cur} onChange={setCur} error={fe.currentPassword} />
           <div>
-            <PasswordField label="New password" value={nw} onChange={setNw} autoComplete="new-password" error={fe.newPassword} hint="At least 10 characters. Avoid common passwords." />
+            <PasswordField label="New password" value={nw} onChange={setNw} autoComplete="new-password" error={fe.newPassword} hint="At least 8 characters. Avoid common passwords." />
             <StrengthMeter password={nw} />
           </div>
           <div aria-live="polite" className="text-sm">{error && !fe.currentPassword && !fe.newPassword && <p className="text-danger">{error}</p>}</div>
-          <Button type="submit" disabled={busy || !cur || nw.length < 10}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden />} Change password</Button>
+          <Button type="submit" disabled={busy || !cur || nw.length < 8}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden />} Change password</Button>
         </form>
       )}
     </Card>

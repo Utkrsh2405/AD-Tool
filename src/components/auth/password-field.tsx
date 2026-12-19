@@ -60,8 +60,8 @@ export function StrengthMeter({ password }: { password: string }) {
   if (!password) return null;
   const len = password.length;
   const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(password)).length;
-  let score = len < 10 ? (len < 6 ? 0 : 1) : 2;
-  if (len >= 10 && len >= 14 && classes >= 2) score = 3;
+  let score = len < 8 ? (len < 6 ? 0 : 1) : 2;
+  if (len >= 14 && classes >= 2) score = 3;
   if (len >= 18 || (len >= 14 && classes >= 3)) score = 4;
   const labels = ["Too weak", "Too short", "Okay", "Good", "Strong"];
   const tone = score <= 1 ? "bg-danger" : score === 2 ? "bg-warning" : "bg-success";
@@ -70,7 +70,7 @@ export function StrengthMeter({ password }: { password: string }) {
       <div className="flex gap-1" aria-hidden>
         {[0, 1, 2, 3].map((i) => <span key={i} className={`h-1 flex-1 rounded-full ${i < Math.max(score, 1) ? tone : "bg-border"}`} />)}
       </div>
-      <p className="text-xs text-muted">{labels[score]}{len < 10 ? ` (use at least 10 characters, ${10 - len} more)` : ""}</p>
+      <p className="text-xs text-muted">{labels[score]}{len < 8 ? ` (use at least 8 characters, ${8 - len} more)` : ""}</p>
     </div>
   );
 }

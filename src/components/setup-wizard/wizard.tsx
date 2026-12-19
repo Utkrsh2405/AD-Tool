@@ -81,9 +81,15 @@ export function SetupWizard({ initial }: { initial: SetupStatus }) {
           <p className="mb-5 mt-1 text-sm text-muted">{SUBS[step]}</p>
           {loadErr && <div className="mb-4"><ResultBanner kind="error">{loadErr}</ResultBanner></div>}
           {!status.health.db && <div className="mb-4"><ResultBanner kind="error">The database is not reachable, so setup cannot save anything yet. Check your DATABASE_URL and refresh.</ResultBanner></div>}
-          {step === 0 && <Welcome status={status} setupKey={setupKey} setSetupKey={setSetupKey} onNext={() => go(1)} />}
+          {step === 0 && <Welcome status={status} setupKey={setupKey} setSetupKey={setSetupKey} onNext={() => go(status.isLocalOrigin ? 2 : 1)} />}
           {step === 1 && <Address status={status} override={override} setOverride={setOverride} onBack={() => go(0)} onNext={() => go(2)} />}
-          {step === 2 && <Account status={status} setupKey={setupKey} override={override} setPw={setPw} refresh={refresh} onBack={() => go(1)} onNext={() => go(3)} />}
+          {step === 2 && <Account status={status} setupKey={setupKey} override={override} setPw={setPw} refresh={refresh} onBack={() => go(status.isLocalOrigin ? 0 : 1)} onNext={() => go(3)} />}
+          {step === 3 && claimedUi && (
+            <Panel className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted">In a hurry? Keep the safe defaults. You can change them later in Settings.</p>
+              <Button type="button" onClick={() => go(6)}>Skip to finish <ArrowRight size={14} aria-hidden /></Button>
+            </Panel>
+          )}
           {step === 3 && claimedUi && <SignInStep status={status} refresh={refresh} onBack={() => go(2)} onDone={() => go(4)} />}
           {step === 4 && claimedUi && <Who status={status} refresh={refresh} onBack={() => go(3)} onNext={() => go(5)} />}
           {step === 5 && claimedUi && <Tools onBack={() => go(4)} onNext={() => go(6)} />}

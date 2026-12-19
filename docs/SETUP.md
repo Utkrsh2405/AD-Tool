@@ -1,5 +1,9 @@
 # AdPilot India - Local Setup (Windows PowerShell)
 
+## Quick start
+`npm ci`, then `npm run setup` (creates `.env` with fresh secrets and the database tables), then `npm run dev`.
+Without Docker, put portable Node, PostgreSQL (`pgsql`) and Redis (`redis`) in `%USERPROFILE%\ad-tool-runtime` and run `.\scripts\start-local.ps1`.
+
 ```powershell
 docker compose up -d
 Copy-Item .env.example .env

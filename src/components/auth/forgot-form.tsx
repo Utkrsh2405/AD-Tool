@@ -60,11 +60,11 @@ export function ForgotForm() {
       {devCode && <p role="status" className="rounded-lg bg-warning/15 px-3 py-2 text-xs text-warning">Local development only: your code is <strong className="font-mono text-sm tracking-widest">{devCode}</strong>.</p>}
       <OtpInput value={code} onChange={setCode} disabled={busy} invalid={!!fe.code} />
       <div>
-        <PasswordField label="New password" value={pw} onChange={setPw} autoComplete="new-password" error={fe.newPassword} hint="At least 10 characters. Avoid common passwords." />
+        <PasswordField label="New password" value={pw} onChange={setPw} autoComplete="new-password" error={fe.newPassword} hint="At least 8 characters. Avoid common passwords." />
         <StrengthMeter password={pw} />
       </div>
       <div aria-live="polite" className="text-sm">{error && <p className="text-danger">{error}</p>}</div>
-      <Button type="submit" className="w-full" disabled={busy || code.length !== 6 || pw.length < 10}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden />} Set new password</Button>
+      <Button type="submit" className="w-full" disabled={busy || code.length !== 6 || pw.length < 8}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden />} Set new password</Button>
       <p className="text-center text-xs text-muted">
         <button type="button" onClick={() => send()} disabled={left > 0 || busy} className="font-medium text-accent hover:underline disabled:text-muted disabled:no-underline">{left > 0 ? `Send again in ${left}s` : "Send a new code"}</button>
         {" · "}<Link href="/login" className="hover:text-fg hover:underline">Back to sign in</Link>

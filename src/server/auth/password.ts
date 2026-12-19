@@ -64,7 +64,7 @@ export interface PasswordStrength {
   tip: string;
 }
 
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 200;
 
 export function checkPasswordStrength(pw: string, context: { email?: string } = {}): PasswordStrength {
@@ -77,7 +77,7 @@ export function checkPasswordStrength(pw: string, context: { email?: string } = 
   if (pw.length < MIN_PASSWORD_LENGTH) return mk(pw.length < 6 ? 0 : 1, `Use at least ${MIN_PASSWORD_LENGTH} characters. A short sentence works well.`, false);
   if (pw.length > MAX_PASSWORD_LENGTH) return mk(0, "That is too long. Keep it under 200 characters.", false);
   const lower = pw.toLowerCase();
-  if (COMMON.has(lower) || /^(.)\1+$/.test(pw) || /^(0123456789|1234567890|abcdefghij|qwertyuiop)/.test(lower))
+  if (COMMON.has(lower) || /^(.)\1+$/.test(pw) || /^(01234567|12345678|abcdefgh|qwertyui|password)/.test(lower))
     return mk(0, "That password is very common. Try a few unrelated words instead.", false);
   const local = context.email?.split("@")[0]?.toLowerCase();
   if (local && local.length >= 4 && lower.includes(local)) return mk(1, "Do not use your email name inside your password.", false);

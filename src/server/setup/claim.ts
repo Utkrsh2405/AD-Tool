@@ -13,6 +13,8 @@ import { EMAIL_RE, fail, ipOf, isProd, safeEqual } from "./lib";
 export async function claimSetup(input: ClaimInput): Promise<ActionResult<{ userId: string; email: string }>> {
   try {
     if (await isSetupComplete()) return fail("Setup is already finished. Please sign in instead.");
+    // Checked before anything is written: without it the sign-in cookie cannot be created.
+    if (!process.env.AUTH_SECRET) return fail(isProd() ? "AUTH_SECRET is missing. Add it to your environment variables, redeploy, then try again." : "AUTH_SECRET is missing from .env. Run `npm run setup`, restart the app, then try again.");
     const email = String(input.email ?? "").trim().toLowerCase();
     const password = String(input.password ?? "");
     const name = String(input.name ?? "").trim().slice(0, 80);
@@ -68,6 +70,7 @@ export async function claimSetup(input: ClaimInput): Promise<ActionResult<{ user
     return { ok: true, data: { userId, email } };
   } catch (e) {
     console.warn("[setup] claim failed:", e instanceof Error ? e.name : "error");
-    return fail("Something went wrong on our side. Please try again.");
+    const hint = isProd() ? "" : " Check that the database is running, run `npm run setup`, and look at the app's terminal.";
+    return fail(`Something went wrong on our side. Please try again.${hint}`);
   }
 }

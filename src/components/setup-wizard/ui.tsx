@@ -38,7 +38,7 @@ export function PasswordInput({ value, onChange, label, autoComplete = "new-pass
 /** Light client-side meter; the server does the real check. */
 export function strength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
   if (!pw) return { score: 0, label: "" };
-  if (pw.length < 10) return { score: pw.length < 6 ? 0 : 1, label: `${10 - pw.length} more characters needed` };
+  if (pw.length < 8) return { score: pw.length < 6 ? 0 : 1, label: `${8 - pw.length} more characters needed` };
   const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
   let s = 1;
   if (pw.length >= 12 && classes >= 2) s = 2;
@@ -55,7 +55,7 @@ export function Meter({ pw }: { pw: string }) {
       <div className="flex gap-1" aria-hidden>
         {[1, 2, 3, 4].map((i) => <span key={i} className={cn("h-1 flex-1 rounded-full", i <= score ? tone : "bg-surface2")} />)}
       </div>
-      <p className="mt-1 text-xs text-muted">{pw ? `Strength: ${label}` : "At least 10 characters. A short sentence works well."}</p>
+      <p className="mt-1 text-xs text-muted">{pw ? `Strength: ${label}` : "At least 8 characters. A short sentence works well."}</p>
     </div>
   );
 }

@@ -35,3 +35,10 @@ test("strength rules", () => {
   assert.equal(checkPasswordStrength("blue tiger eats mango").score, 4);
   assert.equal(checkPasswordStrength("tenchars123").ok, true);
 });
+
+test("8 characters is the minimum", () => {
+  assert.equal(checkPasswordStrength("mk7#qLp").ok, false);
+  assert.equal(checkPasswordStrength("mk7#qLp2").ok, true);
+  assert.equal(checkPasswordStrength("12345678").ok, false);
+  assert.equal(checkPasswordStrength("password").ok, false);
+});
