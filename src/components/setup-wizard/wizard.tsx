@@ -392,7 +392,7 @@ function Done({ status, pw, onBack }: { status: SetupStatus; pw: string; onBack:
         <summary className="cursor-pointer select-none font-medium">Going live on Vercel</summary>
         <div className="mt-3 space-y-3">
           <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
-            <li>In Vercel, Settings, Environment Variables, add: DATABASE_URL, DIRECT_URL, AUTH_SECRET, ENCRYPTION_KEY_V1, PII_HASH_SALT. Optional: ADMIN_EMAIL, REDIS_URL, CRON_SECRET.</li>
+            <li>In Vercel, Settings, Environment Variables, add: DATABASE_URL, DIRECT_URL, AUTH_SECRET, PII_HASH_SALT. Optional: ENCRYPTION_KEY_V1, ADMIN_EMAIL, REDIS_URL, CRON_SECRET.</li>
             <li>Do <b>not</b> add APP_URL or AUTH_URL. The address is detected by itself, also after you add a domain.</li>
             <li>After adding your domain, open AdPilot there and add these addresses in Google, Meta and Shopify (swap the domain):</li>
           </ol>

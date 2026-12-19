@@ -40,7 +40,7 @@ export async function getSetupStatus(): Promise<SetupStatus> {
     isLocalOrigin: local,
     redirectUris: uris,
     settings,
-    health: { db: dbOk, redis: !!process.env.REDIS_URL, authSecret: !!process.env.AUTH_SECRET, encryptionKey: !!process.env.ENCRYPTION_KEY_V1 },
+    health: { db: dbOk, redis: !!process.env.REDIS_URL, authSecret: !!process.env.AUTH_SECRET, encryptionKey: !!(process.env.ENCRYPTION_KEY_V1 || process.env.AUTH_SECRET) },
     claimableEmails,
   };
 }
